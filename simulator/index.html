@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Simulador de Campo — Fibra Óptica</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --bg-2: #121a33;
+    --panel: #18223f;
+    --panel-2: #1f2b50;
+    --line: #2a3866;
+    --text: #e8edff;
+    --muted: #8c98c4;
+    --accent: #4cc9f0;
+    --good: #38d39f;
+    --warn: #f7b500;
+    --bad: #ef476f;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { min-height: 100vh; }
+  a { color: var(--accent); }
+
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 22px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #0e1530, #0b1020);
+    position: sticky; top: 0; z-index: 5;
+  }
+  header .brand { font-weight: 700; letter-spacing: .3px; }
+  header .brand small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  header .stats { display: flex; gap: 18px; font-variant-numeric: tabular-nums; }
+  header .stats .item { background: var(--panel); border: 1px solid var(--line);
+    padding: 6px 12px; border-radius: 8px; font-family: var(--mono); font-size: 13px; }
+  header .stats .item b { color: var(--accent); margin-left: 6px; }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 22px; }
+
+  .menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px; }
+  .scenario-card { background: var(--panel); border: 1px solid var(--line);
+    padding: 18px; border-radius: 12px; cursor: pointer; transition: .15s; }
+  .scenario-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .scenario-card .tag { display: inline-block; font-size: 11px; padding: 3px 8px;
+    border-radius: 999px; background: var(--panel-2); color: var(--muted); margin-right: 6px; }
+  .scenario-card h3 { margin: 10px 0 6px; }
+  .scenario-card p { color: var(--muted); margin: 0; font-size: 14px; line-height: 1.45; }
+
+  .os-card { background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .os-card .row { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .os-card .num { font-family: var(--mono); color: var(--accent); }
+  .os-card h2 { margin: 4px 0 10px; }
+  .os-card .meta { color: var(--muted); font-size: 14px; }
+  .os-card .complaint { background: var(--bg-2); border-left: 3px solid var(--warn);
+    padding: 10px 14px; margin-top: 12px; border-radius: 6px; }
+  .os-card .complaint b { color: var(--warn); }
+  .os-card .history { color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+  .phases { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  .phase { flex: 1; min-width: 110px; text-align: center; padding: 8px 6px;
+    border: 1px solid var(--line); border-radius: 8px; font-size: 12px;
+    color: var(--muted); background: var(--panel); cursor: pointer; user-select: none; }
+  .phase.active { background: var(--accent); color: #002033; border-color: var(--accent); font-weight: 600; }
+  .phase.disabled { opacity: .5; cursor: not-allowed; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 16px; min-height: 320px; }
+  .panel h4 { margin: 0 0 12px; font-size: 13px; letter-spacing: 1px;
+    color: var(--muted); text-transform: uppercase; }
+
+  .actions { display: flex; flex-direction: column; gap: 8px; }
+  .action {
+    text-align: left; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--line); padding: 10px 12px; border-radius: 8px;
+    cursor: pointer; font-size: 14px; transition: .12s;
+  }
+  .action:hover:not(:disabled) { border-color: var(--accent); background: #243363; }
+  .action:disabled { opacity: .45; cursor: not-allowed; }
+  .action .hint { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+
+  .log { font-family: var(--mono); font-size: 13px; line-height: 1.55;
+    max-height: 420px; overflow-y: auto; }
+  .log .entry { border-bottom: 1px dashed var(--line); padding: 8px 0; }
+  .log .entry .ts { color: var(--muted); margin-right: 8px; }
+  .log .entry.good { color: var(--good); }
+  .log .entry.bad { color: var(--bad); }
+  .log .entry.warn { color: var(--warn); }
+  .log .empty { color: var(--muted); font-style: italic; }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.65);
+    display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .modal-bg.show { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; max-width: 560px; width: 100%; padding: 20px; }
+  .modal h3 { margin: 0 0 12px; }
+  .modal .close { float: right; cursor: pointer; color: var(--muted);
+    background: none; border: 0; font-size: 18px; }
+
+  .powermeter { background: #02141a; border: 2px solid #0a3942; border-radius: 10px;
+    padding: 22px; text-align: center; font-family: var(--mono); }
+  .powermeter .label { color: #5fa8b3; font-size: 12px; letter-spacing: 2px; }
+  .powermeter .value { font-size: 44px; color: #5cf0c0; margin: 6px 0; }
+  .powermeter .value.warn { color: #f7b500; }
+  .powermeter .value.bad { color: #ff6b87; }
+  .powermeter .unit { color: #5fa8b3; font-size: 14px; }
+
+  .cli { background: #050a18; border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px; font-family: var(--mono); font-size: 13px; color: #b8d2ff;
+    max-height: 280px; overflow-y: auto; white-space: pre-wrap; }
+  .cli .prompt { color: var(--good); }
+  .cli .err { color: var(--bad); }
+  .cli .hl { color: var(--warn); }
+
+  .otdr { background: #02141a; border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px; }
+  .otdr svg { width: 100%; height: 180px; display: block; }
+
+  .visual { background: var(--bg-2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 14px; line-height: 1.55; }
+
+  .end { text-align: center; padding: 24px; }
+  .end .score-big { font-size: 48px; color: var(--accent); margin: 8px 0; }
+  .end .verdict { font-size: 18px; margin: 12px 0; }
+  .end .verdict.good { color: var(--good); }
+  .end .verdict.bad { color: var(--bad); }
+  .end .review { text-align: left; max-width: 500px; margin: 16px auto;
+    background: var(--bg-2); padding: 14px; border-radius: 8px; }
+  .end .review li { margin: 4px 0; }
+
+  .btn { background: var(--accent); color: #002033; border: 0; padding: 10px 18px;
+    border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px; }
+  .btn:hover { filter: brightness(1.1); }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+
+  .diagnoses { display: flex; flex-direction: column; gap: 8px; }
+  .diag-opt { background: var(--panel-2); border: 1px solid var(--line);
+    padding: 12px; border-radius: 8px; cursor: pointer; text-align: left; color: var(--text); }
+  .diag-opt:hover { border-color: var(--accent); }
+
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px;
+    border-radius: 999px; background: var(--panel-2); color: var(--muted); }
+  .badge.good { color: var(--good); }
+  .badge.bad { color: var(--bad); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Simulador de Campo <small>· fibra óptica · MVP</small></div>
+  <div class="stats">
+    <div class="item">OS <b id="stat-os">—</b></div>
+    <div class="item">Pontos <b id="stat-score">0</b></div>
+    <div class="item">Tempo <b id="stat-time">00:00</b></div>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <button class="close" onclick="closeModal()">×</button>
+    <div id="modal-body"></div>
+    <div style="text-align: right; margin-top: 14px;">
+      <button class="btn" onclick="closeModal()">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// CENÁRIOS
+// ============================================================================
+const SCENARIOS = [
+  {
+    id: 'os-001',
+    difficulty: 'fácil',
+    title: 'Internet trava à noite',
+    summary: 'Cliente reclama de instabilidade só no horário de pico. Manhã funciona normal.',
+    customer: { name: 'Joana M.', address: 'Rua das Flores, 123 — Bairro Cidade Baixa',
+                plan: '500 Mbps · GPON' },
+    complaint: 'Internet trava todo dia depois das 19h. De manhã funciona normal.',
+    history: 'Instalação há 8 meses. Sem chamados anteriores. ONU Huawei HG8245.',
+    correctDiagnosis: 'conector-sujo',
+    diagnoses: [
+      { id: 'conector-sujo', label: 'Conector óptico sujo na ONU' },
+      { id: 'onu-defeito', label: 'ONU com defeito (trocar)' },
+      { id: 'drop-rompido', label: 'Drop rompido' },
+      { id: 'splitter', label: 'Splitter saturado na CTO' },
+      { id: 'wifi', label: 'Wi-Fi fraco / interferência' },
+    ],
+    requiredActions: ['measure-onu', 'inspect-onu-connector', 'clean-connector', 'measure-onu-after'],
+    actions: {
+      // ─── triagem ───
+      'ask-customer': { phase: 'triagem', label: 'Conversar com o cliente',
+        hint: 'Detalhar o problema, padrão, horários',
+        reveal: 'Cliente confirma: trava SÓ depois das 19h. Reinicia ONU às vezes melhora por uns minutos. Já trocou cabo de rede.' },
+      'check-history': { phase: 'triagem', label: 'Conferir histórico no sistema',
+        hint: 'Ver chamados anteriores e plano',
+        reveal: 'Plano 500 Mbps. Instalação há 8 meses. Zero chamados. Cliente paga em dia.' },
+
+      // ─── física ───
+      'measure-onu': { phase: 'fisica', label: 'Medir potência óptica na ONU',
+        hint: 'Power meter na porta PON',
+        instrument: 'powermeter', value: -27.4,
+        reveal: 'RX na ONU: −27.4 dBm (no limite, faixa esperada −8 a −28 dBm)' },
+      'inspect-cto': { phase: 'fisica', label: 'Inspecionar a CTO do poste',
+        hint: 'Verificar splitter, sobras, vedação',
+        reveal: 'CTO em bom estado. Splitter 1×8 com 5 portas em uso. Vedação ok, sem umidade.' },
+      'inspect-onu-connector': { phase: 'fisica', label: 'Inspecionar conectores da ONU',
+        hint: 'Olhar conector SC/APC com microscópio',
+        instrument: 'visual', visualType: 'connector-dirty',
+        reveal: 'Microscópio mostra ferrolho com poeira e marca de gordura no núcleo.' },
+      'clean-connector': { phase: 'fisica', label: 'Limpar conector óptico',
+        hint: 'Caneta de limpeza / lenço alcoólico',
+        sideEffect: 'cleaned',
+        reveal: 'Conector limpo. Reconectado na ONU.' },
+      'replace-drop': { phase: 'fisica', label: 'Trocar o drop do cliente',
+        hint: 'Substituir cabo da CTO até a casa',
+        unnecessary: true,
+        reveal: '⚠ Drop trocado. Mas o problema persiste — drop antigo estava ok.' },
+      'redo-splice': { phase: 'fisica', label: 'Refazer emenda na roseta',
+        hint: 'Quebrar e refazer fusão',
+        unnecessary: true,
+        reveal: '⚠ Emenda refeita. Sem mudança no comportamento.' },
+
+      // ─── lógica ───
+      'olt-status': { phase: 'logica', label: 'Consultar status da ONU no OLT',
+        hint: 'CLI do OLT — display ont info',
+        instrument: 'cli', cliKey: 'os1-status',
+        reveal: 'ONU sincronizada, mas RX no OLT lado cliente flutuando entre −27 e −29 dBm.' },
+      'reprovision': { phase: 'logica', label: 'Reprovisionar a ONU no OLT',
+        hint: 'Apagar e cadastrar de novo',
+        unnecessary: true,
+        reveal: '⚠ ONU reprovisionada. Voltou a sincronizar igual antes — sem mudança.' },
+      'replace-onu': { phase: 'logica', label: 'Trocar ONU por outra',
+        hint: 'Pegar uma do estoque do carro',
+        unnecessary: true,
+        reveal: '⚠ ONU trocada. RX continua −27 dBm. Não era a ONU.' },
+
+      // ─── teste ───
+      'measure-onu-after': { phase: 'teste', label: 'Medir potência da ONU novamente',
+        hint: 'Reconfirmar após intervenção',
+        instrument: 'powermeter',
+        valueDynamic: (s) => s.cleaned ? -22.1 : -27.4,
+        reveal: '' },
+      'speed-test': { phase: 'teste', label: 'Rodar teste de velocidade',
+        hint: 'Speedtest cabeado direto na ONU',
+        revealDynamic: (s) => s.cleaned
+          ? '✓ 487 Mbps download / 251 Mbps upload. Estável.'
+          : '⚠ 38 Mbps oscilando. Pacotes perdidos.' },
+    },
+    review: {
+      best: 'Diagnosticar antes de trocar. Conector sujo é uma das causas mais comuns de RX baixo intermitente — sempre limpar antes de trocar peças.',
+    }
+  },
+
+  {
+    id: 'os-002',
+    difficulty: 'média',
+    title: 'Instalação nova — ONU não pega sinal',
+    summary: 'OS de instalação. Técnico anterior já passou cabo, mas a ONU não autoriza. LED PON piscando.',
+    customer: { name: 'Carlos B.', address: 'Av. Beira-Mar, 4500 — Apt 802',
+                plan: '300 Mbps · GPON (instalação nova)' },
+    complaint: 'Cabo passado, ONU ligada, mas LED PON fica piscando. Cliente sem internet.',
+    history: 'OS aberta hoje. Técnico anterior passou drop e deixou ONU ligada. Sem provisionamento finalizado.',
+    correctDiagnosis: 'serial-errado',
+    diagnoses: [
+      { id: 'serial-errado', label: 'Serial da ONU cadastrado errado no OLT' },
+      { id: 'onu-defeito', label: 'ONU com defeito' },
+      { id: 'drop-defeito', label: 'Drop com defeito' },
+      { id: 'olt-saturado', label: 'OLT saturado / sem porta livre' },
+      { id: 'splitter', label: 'Splitter sem porta livre na CTO' },
+    ],
+    requiredActions: ['measure-onu', 'olt-discovery', 'compare-serial', 'fix-serial', 'configure-pppoe'],
+    actions: {
+      'ask-customer': { phase: 'triagem', label: 'Falar com o cliente',
+        hint: 'Confirmar contexto da instalação',
+        reveal: 'Cliente diz que tudo foi feito hoje de manhã. Anterior só passou cabo e foi embora.' },
+      'check-os': { phase: 'triagem', label: 'Ler observações da OS',
+        hint: 'Notas do técnico anterior',
+        reveal: 'OS #5512: drop 35m, ONU modelo Intelbras 121AC. Serial anotado: ITBSF8A91234.' },
+
+      'measure-onu': { phase: 'fisica', label: 'Medir potência na ONU',
+        hint: 'Power meter na porta PON',
+        instrument: 'powermeter', value: -15.2,
+        reveal: 'RX na ONU: −15.2 dBm. Excelente. Sinal chegando direitinho.' },
+      'inspect-onu-connector': { phase: 'fisica', label: 'Inspecionar conector da ONU',
+        hint: 'Microscópio',
+        instrument: 'visual', visualType: 'connector-clean',
+        reveal: 'Conector limpo, ferrolho intacto.' },
+      'replace-drop': { phase: 'fisica', label: 'Trocar drop',
+        hint: 'Substituir o cabo passado',
+        unnecessary: true,
+        reveal: '⚠ Drop trocado. Mas RX já estava em −15 dBm — o drop não era o problema.' },
+      'replace-onu': { phase: 'fisica', label: 'Trocar a ONU',
+        hint: 'Pegar outra do estoque',
+        unnecessary: true,
+        reveal: '⚠ ONU trocada. Continua com LED PON piscando — sintoma idêntico.' },
+
+      'olt-list-authorized': { phase: 'logica', label: 'Listar ONUs autorizadas no OLT',
+        hint: 'display ont info by sn',
+        instrument: 'cli', cliKey: 'os2-authorized',
+        reveal: 'Serial ITBSF8A91234 NÃO aparece como autorizado.' },
+      'olt-discovery': { phase: 'logica', label: 'Listar ONUs em discovery (não autorizadas)',
+        hint: 'display ont autofind all',
+        instrument: 'cli', cliKey: 'os2-discovery',
+        sideEffect: 'sawDiscovery',
+        reveal: 'Apareceu uma ONU não autorizada. Serial: ITBSF8A91243 (note: terminação 243, não 234).' },
+      'compare-serial': { phase: 'logica', label: 'Comparar serial cadastrado vs serial real',
+        hint: 'OS diz 91234, OLT vê 91243',
+        condition: (s) => s.sawDiscovery,
+        sideEffect: 'foundMismatch',
+        reveal: '✓ Achado: serial cadastrado na OS está com dois dígitos invertidos. Real é 91243.' },
+      'fix-serial': { phase: 'logica', label: 'Cadastrar serial correto no OLT',
+        hint: 'Autorizar ONU 91243 com perfil de 300 Mbps',
+        condition: (s) => s.foundMismatch,
+        sideEffect: 'serialFixed',
+        reveal: 'ONU autorizada na porta PON. Sincronizou em segundos.' },
+      'configure-pppoe': { phase: 'logica', label: 'Configurar VLAN e PPPoE na ONU',
+        hint: 'Provisionar usuário/senha do cliente',
+        condition: (s) => s.serialFixed,
+        sideEffect: 'pppoeOk',
+        reveal: 'PPPoE conectado. IP público atribuído.' },
+
+      'led-check': { phase: 'teste', label: 'Conferir LEDs da ONU',
+        hint: 'PON e LOS',
+        revealDynamic: (s) => s.serialFixed
+          ? '✓ LED PON aceso fixo. LOS apagado. Sincronismo ok.'
+          : '⚠ LED PON ainda piscando. LOS apagado. Sinal chega mas não autoriza.' },
+      'speed-test': { phase: 'teste', label: 'Rodar teste de velocidade',
+        hint: 'Speedtest cabeado',
+        revealDynamic: (s) => s.pppoeOk
+          ? '✓ 287 Mbps / 145 Mbps. Dentro do plano.'
+          : '⚠ Sem rota. PPPoE não estabelecido.' },
+    },
+    review: {
+      best: 'Quando a ONU não autoriza mas tem RX ok, o problema é quase sempre lógico (serial, perfil, porta). Usar discovery do OLT antes de mexer em hardware economiza muito tempo.'
+    }
+  },
+
+  {
+    id: 'os-003',
+    difficulty: 'difícil',
+    title: 'Cliente sem internet — LED PON apagado',
+    summary: 'Cliente sem sinal nenhum desde a manhã. ONU sem LED PON. OLT mostra ONU offline.',
+    customer: { name: 'Marina S.', address: 'Rua Itapuã, 88 — fundos',
+                plan: '700 Mbps · GPON' },
+    complaint: 'Acordei sem internet. ONU está com luz vermelha. Já reiniciei umas 5 vezes.',
+    history: 'Instalação há 2 anos. Último chamado há 6 meses (Wi-Fi). Vento forte na madrugada.',
+    correctDiagnosis: 'drop-rompido',
+    diagnoses: [
+      { id: 'drop-rompido', label: 'Drop rompido / partido' },
+      { id: 'conector-sujo', label: 'Conector sujo' },
+      { id: 'onu-defeito', label: 'ONU queimada' },
+      { id: 'cto-defeito', label: 'CTO/splitter com defeito' },
+      { id: 'olt-down', label: 'OLT do bairro fora do ar' },
+    ],
+    requiredActions: ['measure-onu', 'otdr-drop', 'visual-inspect-drop', 'fix-drop', 'measure-onu-after'],
+    actions: {
+      'ask-customer': { phase: 'triagem', label: 'Conversar com o cliente',
+        hint: 'Quando começou, o que mudou',
+        reveal: 'Cliente: tava ok ontem à noite. Acordou sem nada. Nada bateu na ONU. Vento muito forte de madrugada (lembra de galho caindo).' },
+      'check-area': { phase: 'triagem', label: 'Conferir se há outros chamados na área',
+        hint: 'OLT/bairro inteiro afetado?',
+        reveal: 'Sistema mostra só esta OS aberta no bairro. OLT operacional. Vizinhos com sinal.' },
+
+      'measure-onu': { phase: 'fisica', label: 'Medir potência óptica na ONU',
+        hint: 'Power meter na porta PON',
+        instrument: 'powermeter', value: -50,
+        reveal: 'Sem leitura. Power meter mostra LOS / sinal abaixo de −50 dBm. Praticamente zero luz chegando.' },
+      'inspect-onu-connector': { phase: 'fisica', label: 'Inspecionar conector da ONU',
+        hint: 'Microscópio',
+        instrument: 'visual', visualType: 'connector-clean',
+        reveal: 'Conector limpo. Mas isso não explica zero sinal.' },
+      'inspect-cto': { phase: 'fisica', label: 'Inspecionar CTO do poste',
+        hint: 'Subir até a CTO mais próxima',
+        reveal: 'CTO ok. Outras portas com sinal normal. Drop do cliente sai daqui pendurado pela rua.' },
+      'otdr-drop': { phase: 'fisica', label: 'Conectar OTDR no drop (lado CTO)',
+        hint: 'Lançar pulso pela fibra do cliente',
+        instrument: 'otdr',
+        sideEffect: 'sawOtdrEvent',
+        reveal: 'OTDR mostra evento de reflexão alta a 23 metros. Após o evento: nada (fim de fibra).' },
+      'visual-inspect-drop': { phase: 'fisica', label: 'Inspeção visual no caminho do drop',
+        hint: 'Ir andando da CTO até a casa, ~30m',
+        condition: (s) => s.sawOtdrEvent,
+        sideEffect: 'foundBreak',
+        reveal: '✓ A ~22m da CTO, drop partido perto de uma árvore. Galho caiu na madrugada e cortou.' },
+      'fix-drop': { phase: 'fisica', label: 'Trocar trecho do drop / refazer emenda',
+        hint: 'Cortar trecho danificado, fazer emenda mecânica ou refazer drop',
+        condition: (s) => s.foundBreak,
+        sideEffect: 'dropFixed',
+        reveal: 'Drop refeito até a roseta. Conectores novos.' },
+      'replace-onu': { phase: 'fisica', label: 'Trocar a ONU',
+        hint: 'Pegar uma do estoque',
+        unnecessary: true,
+        reveal: '⚠ ONU trocada. Continua sem sinal — não era a ONU.' },
+      'clean-connector': { phase: 'fisica', label: 'Limpar conector da ONU',
+        hint: 'Caneta de limpeza',
+        unnecessary: true,
+        reveal: '⚠ Conector limpo, mas continua sem sinal nenhum. Limpeza não cria luz do nada.' },
+
+      'olt-status': { phase: 'logica', label: 'Consultar ONU no OLT',
+        hint: 'display ont info',
+        instrument: 'cli', cliKey: 'os3-status',
+        reveal: 'OLT confirma: ONU offline há 6h. LOS na porta. Outras ONUs da mesma porta ok.' },
+
+      'measure-onu-after': { phase: 'teste', label: 'Medir potência da ONU novamente',
+        hint: 'Confirmar restauração',
+        instrument: 'powermeter',
+        valueDynamic: (s) => s.dropFixed ? -22.7 : -50,
+        reveal: '' },
+      'speed-test': { phase: 'teste', label: 'Rodar teste de velocidade',
+        hint: 'Cabeado, direto na ONU',
+        revealDynamic: (s) => s.dropFixed
+          ? '✓ 692 Mbps / 348 Mbps. Plano fechado.'
+          : '⚠ Sem conectividade. ONU sem sinal.' },
+    },
+    review: {
+      best: 'Quando a ONU está sem leitura (LOS), o problema é físico no caminho da fibra. OTDR é o caminho mais curto pra localizar onde — evita andar a esmo.'
+    }
+  }
+];
+
+// CLI mocks por cenário
+const CLI_MOCKS = {
+  'os1-status': [
+    { type: 'prompt', text: 'OLT> display ont info 0/1/2 1' },
+    { type: 'out', text: 'F/S/P              : 0/1/2\nONT-ID             : 1\nSerial Number      : HWTC4A8B91FE\nRun State          : online\nLast UpTime        : 2024-04-12 09:14:22\nRX Optical Power   : -27.4 dBm  ' },
+    { type: 'hl',  text: '  ⚠ valor próximo do limite (-28 dBm). Histórico mostra oscilação −27 a −29.' },
+  ],
+  'os2-authorized': [
+    { type: 'prompt', text: 'OLT> display ont info by-sn ITBSF8A91234' },
+    { type: 'err',  text: '  Failure: ONT does not exist.' },
+    { type: 'out',  text: '\nSerial não está cadastrado em nenhuma porta.' },
+  ],
+  'os2-discovery': [
+    { type: 'prompt', text: 'OLT> display ont autofind all' },
+    { type: 'out', text: '----------------------------------------------------\nF/S/P    Ont SN          Password    State\n----------------------------------------------------\n0/3/4    ITBSF8A91243    ----        autofind' },
+    { type: 'hl',  text: '\n  ⚠ Serial visto pela OLT: ITBSF8A91243\n  ⚠ Serial cadastrado na OS: ITBSF8A91234\n  ⚠ Diferença: ...91234 vs ...91243' },
+  ],
+  'os3-status': [
+    { type: 'prompt', text: 'OLT> display ont info 0/2/5 3' },
+    { type: 'out', text: 'F/S/P              : 0/2/5\nONT-ID             : 3\nSerial Number      : HWTC9F2D1188\nRun State          : offline\nLast UpTime        : 2024-04-12 23:47:01\nLast DownTime      : hoje, 04:32:18\nLast Down Cause    : LOS' },
+    { type: 'hl',  text: '\n  ⚠ ONU caiu de madrugada por LOS (perda de sinal óptico).' },
+  ],
+};
+
+// ============================================================================
+// ESTADO
+// ============================================================================
+const state = {
+  view: 'menu',           // 'menu' | 'play' | 'end'
+  scenarioIdx: -1,
+  scenario: null,
+  currentPhase: 'triagem',
+  log: [],
+  score: 0,
+  startTime: null,
+  timerId: null,
+  usedActions: new Set(),
+  flags: {},              // sideEffects acumulados
+  diagnosis: null,
+};
+
+const PHASES = [
+  { id: 'triagem',  label: 'Triagem' },
+  { id: 'fisica',   label: 'Parte física' },
+  { id: 'logica',   label: 'Parte lógica' },
+  { id: 'teste',    label: 'Testes' },
+  { id: 'fechar',   label: 'Fechamento' },
+];
+
+// ============================================================================
+// LIFECYCLE
+// ============================================================================
+function startScenario(idx) {
+  state.view = 'play';
+  state.scenarioIdx = idx;
+  state.scenario = SCENARIOS[idx];
+  state.currentPhase = 'triagem';
+  state.log = [];
+  state.score = 100;
+  state.startTime = Date.now();
+  state.usedActions = new Set();
+  state.flags = {};
+  state.diagnosis = null;
+  if (state.timerId) clearInterval(state.timerId);
+  state.timerId = setInterval(updateTimer, 1000);
+  addLog(`OS aberta — ${state.scenario.title}`, 'good');
+  render();
+}
+
+function endScenario(diagnosisId) {
+  state.diagnosis = diagnosisId;
+  state.view = 'end';
+  if (state.timerId) clearInterval(state.timerId);
+
+  const sc = state.scenario;
+  const correct = diagnosisId === sc.correctDiagnosis;
+
+  if (correct) {
+    state.score += 30;
+    addLog(`Diagnóstico CORRETO: ${labelOfDiag(diagnosisId)}`, 'good');
+  } else {
+    state.score -= 25;
+    addLog(`Diagnóstico INCORRETO. Era: ${labelOfDiag(sc.correctDiagnosis)}`, 'bad');
+  }
+  // Bônus por executar todas as ações requeridas
+  const allRequired = sc.requiredActions.every(a => state.usedActions.has(a));
+  if (allRequired) state.score += 20;
+
+  state.score = Math.max(0, state.score);
+  render();
+}
+
+function backToMenu() {
+  state.view = 'menu';
+  if (state.timerId) clearInterval(state.timerId);
+  render();
+}
+
+// ============================================================================
+// AÇÕES
+// ============================================================================
+function performAction(actionId) {
+  const sc = state.scenario;
+  const action = sc.actions[actionId];
+  if (!action) return;
+  if (state.usedActions.has(actionId)) return;
+  if (action.condition && !action.condition(state.flags)) {
+    addLog(`Ação bloqueada: faltam etapas anteriores.`, 'warn');
+    return;
+  }
+  state.usedActions.add(actionId);
+
+  // efeitos colaterais (flags)
+  if (action.sideEffect) state.flags[action.sideEffect] = true;
+
+  // pontuação
+  if (action.unnecessary) {
+    state.score -= 12;
+  } else if (sc.requiredActions.includes(actionId)) {
+    state.score += 8;
+  } else {
+    state.score += 2; // ação útil mas não crítica
+  }
+
+  // texto
+  let txt = action.revealDynamic ? action.revealDynamic(state.flags) : action.reveal;
+  if (txt) addLog(`[${action.label}] ${txt}`, action.unnecessary ? 'bad' : 'good');
+
+  // instrumento
+  if (action.instrument) showInstrument(action, sc);
+
+  updateStats();
+  render();
+}
+
+// ============================================================================
+// INSTRUMENTOS (modais)
+// ============================================================================
+function showInstrument(action, sc) {
+  const body = document.getElementById('modal-body');
+  let html = '';
+  if (action.instrument === 'powermeter') {
+    const v = action.valueDynamic ? action.valueDynamic(state.flags) : action.value;
+    const cls = v <= -45 ? 'bad' : v <= -26 ? 'warn' : '';
+    const display = v <= -45 ? 'LOS' : v.toFixed(1);
+    html = `<h3>Power Meter — Porta PON</h3>
+      <div class="powermeter">
+        <div class="label">RX OPTICAL POWER</div>
+        <div class="value ${cls}">${display}</div>
+        <div class="unit">${v <= -45 ? 'sinal abaixo do detectável' : 'dBm @ 1490 nm'}</div>
+      </div>
+      <p style="color:var(--muted); font-size:13px; margin-top:14px;">
+        Faixa esperada: −8 a −28 dBm. Acima de −28 indica perda excessiva.</p>`;
+  } else if (action.instrument === 'cli') {
+    const lines = CLI_MOCKS[action.cliKey] || [];
+    const rendered = lines.map(l => {
+      if (l.type === 'prompt') return `<span class="prompt">${escapeHtml(l.text)}</span>`;
+      if (l.type === 'err')    return `<span class="err">${escapeHtml(l.text)}</span>`;
+      if (l.type === 'hl')     return `<span class="hl">${escapeHtml(l.text)}</span>`;
+      return escapeHtml(l.text);
+    }).join('\n');
+    html = `<h3>Terminal — OLT</h3><div class="cli">${rendered}</div>`;
+  } else if (action.instrument === 'otdr') {
+    html = `<h3>OTDR — traço do drop</h3>
+      <div class="otdr">
+        <svg viewBox="0 0 400 180" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="g" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#4cc9f0" stop-opacity=".4"/>
+              <stop offset="1" stop-color="#4cc9f0" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <line x1="0" y1="40"  x2="400" y2="40"  stroke="#1f2b50"/>
+          <line x1="0" y1="80"  x2="400" y2="80"  stroke="#1f2b50"/>
+          <line x1="0" y1="120" x2="400" y2="120" stroke="#1f2b50"/>
+          <!-- traço: queda gradual + spike de reflexão a 23m + queda total -->
+          <polyline points="0,40 30,45 60,52 90,58 120,65 150,72 180,80 210,86 240,92 250,30 252,160 400,170"
+                    fill="none" stroke="#4cc9f0" stroke-width="2"/>
+          <polygon points="0,40 30,45 60,52 90,58 120,65 150,72 180,80 210,86 240,92 250,30 252,160 400,170 400,180 0,180"
+                    fill="url(#g)" />
+          <!-- marker -->
+          <line x1="250" y1="20" x2="250" y2="170" stroke="#ef476f" stroke-dasharray="3,3"/>
+          <text x="256" y="28" fill="#ef476f" font-size="11" font-family="monospace">EVENTO 23.1m · refl. alta · fim de fibra</text>
+          <!-- eixo -->
+          <text x="2"   y="178" fill="#8c98c4" font-size="10" font-family="monospace">0m</text>
+          <text x="380" y="178" fill="#8c98c4" font-size="10" font-family="monospace">40m</text>
+        </svg>
+      </div>
+      <p style="color:var(--muted); font-size:13px; margin-top:10px;">
+        Pico de reflexão alta seguido de fim de traço = ruptura na fibra. Distância da CTO: <b>23.1 m</b>.</p>`;
+  } else if (action.instrument === 'visual') {
+    if (action.visualType === 'connector-dirty') {
+      html = `<h3>Microscópio — conector SC/APC</h3>
+        <div class="visual">
+          <svg viewBox="0 0 240 240" width="240" height="240" style="display:block; margin:auto;">
+            <circle cx="120" cy="120" r="110" fill="#0a1730" stroke="#2a3866"/>
+            <circle cx="120" cy="120" r="40" fill="#2a3866"/>
+            <circle cx="120" cy="120" r="10" fill="#1f2b50"/>
+            <circle cx="115" cy="118" r="3" fill="#8c5a00" opacity=".9"/>
+            <circle cx="125" cy="125" r="2" fill="#8c5a00" opacity=".7"/>
+            <ellipse cx="120" cy="120" rx="14" ry="3" fill="#3a3a3a" opacity=".7"/>
+            <text x="120" y="220" fill="#8c98c4" font-size="11" text-anchor="middle" font-family="monospace">poeira + gordura visíveis no núcleo</text>
+          </svg>
+        </div>
+        <p style="color:var(--muted); font-size:13px; margin-top:10px;">
+          Núcleo (zona A) com partículas e mancha. Causa de perda óptica intermitente.</p>`;
+    } else {
+      html = `<h3>Microscópio — conector SC/APC</h3>
+        <div class="visual">
+          <svg viewBox="0 0 240 240" width="240" height="240" style="display:block; margin:auto;">
+            <circle cx="120" cy="120" r="110" fill="#0a1730" stroke="#2a3866"/>
+            <circle cx="120" cy="120" r="40" fill="#2a3866"/>
+            <circle cx="120" cy="120" r="10" fill="#1f2b50"/>
+            <text x="120" y="220" fill="#38d39f" font-size="11" text-anchor="middle" font-family="monospace">núcleo limpo</text>
+          </svg>
+        </div>`;
+    }
+  }
+  body.innerHTML = html;
+  document.getElementById('modal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+}
+
+// ============================================================================
+// LOG / TIMER
+// ============================================================================
+function addLog(text, type='') {
+  const elapsed = state.startTime ? Math.floor((Date.now() - state.startTime) / 1000) : 0;
+  const ts = `${String(Math.floor(elapsed/60)).padStart(2,'0')}:${String(elapsed%60).padStart(2,'0')}`;
+  state.log.push({ ts, text, type });
+}
+
+function updateTimer() {
+  if (!state.startTime) return;
+  const e = Math.floor((Date.now() - state.startTime) / 1000);
+  document.getElementById('stat-time').textContent =
+    `${String(Math.floor(e/60)).padStart(2,'0')}:${String(e%60).padStart(2,'0')}`;
+}
+
+function updateStats() {
+  document.getElementById('stat-score').textContent = state.score;
+  document.getElementById('stat-os').textContent =
+    state.scenario ? state.scenario.id.toUpperCase() : '—';
+}
+
+// ============================================================================
+// RENDER
+// ============================================================================
+function render() {
+  const app = document.getElementById('app');
+  if (state.view === 'menu')  app.innerHTML = renderMenu();
+  if (state.view === 'play')  app.innerHTML = renderPlay();
+  if (state.view === 'end')   app.innerHTML = renderEnd();
+  updateStats();
+}
+
+function renderMenu() {
+  const cards = SCENARIOS.map((s, i) => `
+    <div class="scenario-card" onclick="startScenario(${i})">
+      <span class="tag">${s.id}</span>
+      <span class="tag">${s.difficulty}</span>
+      <h3>${s.title}</h3>
+      <p>${s.summary}</p>
+    </div>`).join('');
+  return `
+    <h2 style="margin-top:0">Escolha uma OS pra resolver</h2>
+    <p style="color:var(--muted); max-width:680px;">
+      Você é o técnico de campo. Cada OS tem uma reclamação real. Diagnostique
+      com os instrumentos, atue na causa, faça o teste e fecha. Ações
+      desnecessárias custam pontos.
+    </p>
+    <div class="menu">${cards}</div>`;
+}
+
+function renderPlay() {
+  const sc = state.scenario;
+
+  const phases = PHASES.map(p => {
+    const reachable = phaseReachable(p.id);
+    const cls = p.id === state.currentPhase ? 'active' : (reachable ? '' : 'disabled');
+    return `<div class="phase ${cls}" onclick="setPhase('${p.id}')">${p.label}</div>`;
+  }).join('');
+
+  let center;
+  if (state.currentPhase === 'fechar') {
+    const opts = sc.diagnoses.map(d =>
+      `<button class="diag-opt" onclick="endScenario('${d.id}')">${d.label}</button>`
+    ).join('');
+    center = `<div class="panel"><h4>Escolha o diagnóstico</h4>
+        <p style="color:var(--muted); font-size:13px;">
+          Com base no que você observou, qual a causa raiz?</p>
+        <div class="diagnoses">${opts}</div></div>`;
+  } else {
+    const acts = Object.entries(sc.actions)
+      .filter(([_, a]) => a.phase === state.currentPhase)
+      .map(([id, a]) => {
+        const used = state.usedActions.has(id);
+        const blocked = a.condition && !a.condition(state.flags);
+        return `<button class="action" ${used || blocked ? 'disabled' : ''}
+          onclick="performAction('${id}')">${a.label}
+          ${a.hint ? `<span class="hint">${a.hint}${used ? ' · já feito' : (blocked ? ' · faltam etapas' : '')}</span>` : ''}
+        </button>`;
+      }).join('');
+    center = `<div class="panel"><h4>Ações — ${labelOfPhase(state.currentPhase)}</h4>
+      <div class="actions">${acts}</div></div>`;
+  }
+
+  const logHtml = state.log.length === 0
+    ? `<div class="empty">Comece pela triagem.</div>`
+    : state.log.map(l =>
+        `<div class="entry ${l.type}"><span class="ts">${l.ts}</span>${escapeHtml(l.text)}</div>`
+      ).join('');
+
+  return `
+    <div class="os-card">
+      <div class="row">
+        <div>
+          <span class="num">${sc.id.toUpperCase()}</span> · <span class="badge">${sc.difficulty}</span>
+          <h2>${sc.title}</h2>
+          <div class="meta">
+            <b>${sc.customer.name}</b> — ${sc.customer.address}<br>
+            Plano: ${sc.customer.plan}
+          </div>
+        </div>
+        <button class="btn ghost" onclick="backToMenu()">← Sair da OS</button>
+      </div>
+      <div class="complaint"><b>Reclamação:</b> ${sc.complaint}</div>
+      <div class="history">${sc.history}</div>
+    </div>
+
+    <div class="phases">${phases}</div>
+
+    <div class="grid">
+      ${center}
+      <div class="panel"><h4>Log da intervenção</h4>
+        <div class="log">${logHtml}</div></div>
+    </div>`;
+}
+
+function renderEnd() {
+  const sc = state.scenario;
+  const correct = state.diagnosis === sc.correctDiagnosis;
+  const usedUnnec = Array.from(state.usedActions).filter(a => sc.actions[a]?.unnecessary);
+  const missedReq = sc.requiredActions.filter(a => !state.usedActions.has(a));
+  const elapsed = Math.floor((Date.now() - state.startTime) / 1000);
+  const mm = String(Math.floor(elapsed/60)).padStart(2,'0');
+  const ss = String(elapsed%60).padStart(2,'0');
+
+  return `
+    <div class="end">
+      <div class="badge">${sc.id.toUpperCase()} · ${sc.title}</div>
+      <div class="score-big">${state.score}</div>
+      <div class="verdict ${correct ? 'good' : 'bad'}">
+        ${correct ? '✓ Diagnóstico correto' : '✗ Diagnóstico incorreto'}
+      </div>
+      <div style="color:var(--muted)">
+        Tempo: ${mm}:${ss} · Ações usadas: ${state.usedActions.size}
+      </div>
+
+      <div class="review">
+        <p><b>Sua escolha:</b> ${labelOfDiag(state.diagnosis)}</p>
+        <p><b>Diagnóstico real:</b> ${labelOfDiag(sc.correctDiagnosis)}</p>
+        ${missedReq.length ? `<p><b>Etapas-chave que você pulou:</b><ul>${
+          missedReq.map(a => `<li>${sc.actions[a].label}</li>`).join('')
+        }</ul></p>` : '<p>✓ Você executou todas as etapas-chave.</p>'}
+        ${usedUnnec.length ? `<p><b>Ações desnecessárias:</b><ul>${
+          usedUnnec.map(a => `<li>${sc.actions[a].label}</li>`).join('')
+        }</ul></p>` : ''}
+        <p style="margin-top:14px; padding-top:12px; border-top:1px solid var(--line);">
+          <b>Lição:</b> ${sc.review.best}</p>
+      </div>
+
+      <div style="margin-top:18px; display:flex; gap:10px; justify-content:center;">
+        <button class="btn" onclick="startScenario(${state.scenarioIdx})">Tentar de novo</button>
+        <button class="btn ghost" onclick="backToMenu()">Voltar ao menu</button>
+      </div>
+    </div>`;
+}
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+function setPhase(id) {
+  if (!phaseReachable(id)) return;
+  state.currentPhase = id;
+  render();
+}
+function phaseReachable(id) {
+  // todas liberadas; "fechar" sempre acessível pra forçar decisão
+  return true;
+}
+function labelOfPhase(id) { return PHASES.find(p => p.id === id)?.label || id; }
+function labelOfDiag(id) {
+  if (!state.scenario) return id;
+  return state.scenario.diagnoses.find(d => d.id === id)?.label || id;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+render();
+</script>
+</body>
+</html>
