@@ -1,0 +1,13 @@
+{
+  "name": "aventura-da-lumi",
+  "version": "1.0.0",
+  "description": "Aventura da Lumi — jogo auto-runner estilo Mario para crianças de ~4 anos. Mobile-first, offline (PWA) e com progresso salvo.",
+  "private": true,
+  "scripts": {
+    "test": "node tests/validate-levels.js && node tests/smoke.js",
+    "build": "node tools/build-single.js",
+    "start": "python3 -m http.server 8080"
+  },
+  "keywords": ["game", "kids", "pwa", "offline", "canvas", "auto-runner"],
+  "license": "MIT"
+}

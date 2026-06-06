@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#aef0ff"/>
+      <stop offset="1" stop-color="#5b5bd6"/>
+    </linearGradient>
+    <linearGradient id="star" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe066"/>
+      <stop offset="1" stop-color="#ffb703"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+  <!-- Estrela Lumi -->
+  <g transform="translate(256 250)">
+    <path fill="url(#star)" stroke="#e07a00" stroke-width="8" stroke-linejoin="round"
+      d="M0,-150 L44,-46 L156,-46 L66,22 L100,130 L0,64 L-100,130 L-66,22 L-156,-46 L-44,-46 Z"/>
+    <!-- Olhos -->
+    <ellipse cx="-34" cy="-8" rx="13" ry="18" fill="#3a2d1a"/>
+    <ellipse cx="34" cy="-8" rx="13" ry="18" fill="#3a2d1a"/>
+    <!-- Bochechas -->
+    <circle cx="-58" cy="22" r="13" fill="#ff7878" opacity="0.6"/>
+    <circle cx="58" cy="22" r="13" fill="#ff7878" opacity="0.6"/>
+    <!-- Sorriso -->
+    <path d="M-26,18 A30 30 0 0 0 26 18" fill="none" stroke="#3a2d1a" stroke-width="8" stroke-linecap="round"/>
+  </g>
+</svg>
