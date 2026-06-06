@@ -1,0 +1,21 @@
+{
+  "name": "Aventura da Lumi",
+  "short_name": "Lumi",
+  "description": "Jogo de correr e pular para crianças. Ajude a estrelinha Lumi a voltar pra casa! Funciona offline.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#5b5bd6",
+  "theme_color": "#5b5bd6",
+  "categories": ["games", "kids", "education"],
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
